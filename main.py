@@ -138,45 +138,40 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
     Register a new user and return a JWT token.
     """
     logger.info(f"Registration attempt for email: {user_data.email}")
+    
+    existing_user = db.query(User).filter(User.email == user_data.email).first()
+    if existing_user:
+        logger.warning(f"Registration failed: email already exists: {user_data.email}")
+        raise HTTPException(status_code=409, detail="Email already registered")
+    
+    # Generate a unique username from email - use the full email without domain as base
+    base_username = user_data.email.split("@")[0]
+    username = base_username
+    counter = 1
+    
+    # If username exists, append a counter until we find a unique one
+    while db.query(User).filter(User.username == username).first():
+        username = f"{base_username}{counter}"
+        counter += 1
+    
+    logger.info(f"Creating user with email={user_data.email}, username={username}")
+    user = User(
+        username=username,
+        email=user_data.email,
+        password_hash=hash_password(user_data.password),
+    )
+    db.add(user)
     try:
-        existing_user = db.query(User).filter(User.email == user_data.email).first()
-        if existing_user:
-            logger.warning(f"Registration failed: email already exists: {user_data.email}")
-            raise HTTPException(status_code=409, detail="Email already registered")
-        
-        # Generate a unique username from email - use the full email without domain as base
-        base_username = user_data.email.split("@")[0]
-        username = base_username
-        counter = 1
-        
-        # If username exists, append a counter until we find a unique one
-        while db.query(User).filter(User.username == username).first():
-            username = f"{base_username}{counter}"
-            counter += 1
-        
-        logger.info(f"Creating user with email={user_data.email}, username={username}")
-        user = User(
-            username=username,
-            email=user_data.email,
-            password_hash=hash_password(user_data.password),
-        )
-        db.add(user)
-        try:
-            db.commit()
-            db.refresh(user)
-            logger.info(f"User created successfully: id={user.id}, email={user.email}")
-        except IntegrityError as exc:
-            db.rollback()
-            logger.error(f"User registration failed due to a database error: {exc}")
-            raise HTTPException(status_code=409, detail="Email already registered") from exc
-        
-        token = create_access_token(user.id, user.email)
-        return Token(access_token=token, user_id=user.id, email=user.email)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Unexpected error during registration: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Registration failed") from e
+        db.commit()
+        db.refresh(user)
+        logger.info(f"User created successfully: id={user.id}, email={user.email}")
+    except IntegrityError as exc:
+        db.rollback()
+        logger.error(f"User registration failed due to a database error: {exc}")
+        raise HTTPException(status_code=409, detail="Email already registered") from exc
+    
+    token = create_access_token(user.id, user.email)
+    return Token(access_token=token, user_id=user.id, email=user.email)
 
 @app.post("/login", response_model=Token, status_code=200, responses={401: {"model": ErrorResponse}})
 def login_user(login_data: UserLogin, db: Session = Depends(get_db)):

@@ -312,7 +312,15 @@
                         window.location.href = '/';
                     }, 1500);
                 } else {
-                    alertText.textContent = data.detail || 'Invalid email or password';
+                    // Handle different error response formats
+                    if (data.detail && typeof data.detail === 'string') {
+                        alertText.textContent = data.detail;
+                    } else if (data.detail && Array.isArray(data.detail)) {
+                        // Pydantic validation errors
+                        alertText.textContent = data.detail[0]?.msg || 'Validation error. Please check your input.';
+                    } else {
+                        alertText.textContent = 'Invalid email or password';
+                    }
                     alertMessage.classList.add('show');
                 }
             } catch (error) {

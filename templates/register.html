@@ -373,7 +373,15 @@
                         window.location.href = '/login';
                     }, 2000);
                 } else {
-                    alertText.textContent = data.detail || 'Registration failed. Please try again.';
+                    // Handle different error response formats
+                    if (data.detail && typeof data.detail === 'string') {
+                        alertText.textContent = data.detail;
+                    } else if (data.detail && Array.isArray(data.detail)) {
+                        // Pydantic validation errors
+                        alertText.textContent = data.detail[0]?.msg || 'Validation error. Please check your input.';
+                    } else {
+                        alertText.textContent = 'Registration failed. Please try again.';
+                    }
                     alertMessage.classList.add('show');
                 }
             } catch (error) {
