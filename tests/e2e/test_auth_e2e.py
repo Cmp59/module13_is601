@@ -54,11 +54,14 @@ class TestRegistration:
         requirement = page.locator("#lengthReq")
 
         password_input.fill("short")
-        # Check that it has 'unmet' class (password too short)
-        expect(requirement).to_have_class("unmet")
+        # Check that element text doesn't contain checkmark (meaning it's unmet)
+        element_text = requirement.text_content()
+        assert "✓" not in element_text, "Password should not meet requirement yet"
 
         password_input.fill("longenoughpassword")
-        expect(requirement).to_have_class("met")
+        # Now it should have the checkmark
+        element_text = requirement.text_content()
+        assert "✓" in element_text, "Password should meet the 8-character requirement"
 
     def test_register_email_validation_on_blur(self, page: Page):
         """Test that email validation occurs on blur."""
@@ -95,7 +98,7 @@ class TestRegistrationNegative:
         """Test registration fails with password less than 8 characters."""
         page.goto(f"{BASE_URL}/register")
 
-        page.fill("input[name='email']", "test@test.com")
+        page.fill("input[name='email']", f"shortpwd_{uuid.uuid4().hex[:8]}@test.com")
         page.fill("input[name='password']", "short")
         page.fill("input[name='confirmPassword']", "short")
 
