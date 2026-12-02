@@ -137,9 +137,11 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
     """
     Register a new user and return a JWT token.
     """
+    logger.info(f"Registration attempt for email: {user_data.email}")
     try:
         existing_user = db.query(User).filter(User.email == user_data.email).first()
         if existing_user:
+            logger.warning(f"Registration failed: email already exists: {user_data.email}")
             raise HTTPException(status_code=409, detail="Email already registered")
         
         # Generate a unique username from email - use the full email without domain as base
@@ -152,6 +154,7 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
             username = f"{base_username}{counter}"
             counter += 1
         
+        logger.info(f"Creating user with email={user_data.email}, username={username}")
         user = User(
             username=username,
             email=user_data.email,
@@ -161,9 +164,10 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
         try:
             db.commit()
             db.refresh(user)
+            logger.info(f"User created successfully: id={user.id}, email={user.email}")
         except IntegrityError as exc:
             db.rollback()
-            logger.error("User registration failed due to a database error")
+            logger.error(f"User registration failed due to a database error: {exc}")
             raise HTTPException(status_code=409, detail="Email already registered") from exc
         
         token = create_access_token(user.id, user.email)

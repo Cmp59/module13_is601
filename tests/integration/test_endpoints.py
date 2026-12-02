@@ -43,6 +43,8 @@ class TestUserAndCalculationEndpoints:
                 "password": "password123",
             }
         )
+        if response.status_code != 200:
+            print(f"Error response: {response.text}")
         assert response.status_code == 200
         data = response.json()
         assert data["username"] == "testuser"
@@ -67,6 +69,8 @@ class TestUserAndCalculationEndpoints:
                 "password": "wrongpassword",
             }
         )
+        if response.status_code != 401:
+            print(f"Error response: {response.text}")
         assert response.status_code == 401
         assert "Invalid" in response.json()["error"]
 

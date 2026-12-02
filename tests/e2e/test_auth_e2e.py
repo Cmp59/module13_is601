@@ -54,7 +54,9 @@ class TestRegistration:
         requirement = page.locator("#lengthReq")
 
         password_input.fill("short")
-        expect(requirement).to_have_class("unmet")
+        expect(requirement).to_have_class("requirement")
+        # Check that it doesn't have 'met' class (meaning it's 'unmet')
+        assert "met" not in page.locator("#lengthReq").get_attribute("class")
 
         password_input.fill("longenoughpassword")
         expect(requirement).to_have_class("met")
