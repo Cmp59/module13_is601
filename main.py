@@ -3,14 +3,14 @@
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, Field, field_validator  # Use @validator for Pydantic 1.x
+from pydantic import BaseModel, Field, field_validator
 from fastapi.exceptions import RequestValidationError
-from app.operations import add, subtract, multiply, divide  # Ensure correct import path
+from app.operations import add, subtract, multiply, divide
 from app.database import get_db, get_engine
 from app.models import Base, User, Calculation
 from app.factory import CalculationFactory
-from app.schemas import UserCreate, UserRead, CalculationCreate, CalculationRead
-from app.security import hash_password, verify_password
+from app.schemas import UserCreate, UserRead, CalculationCreate, CalculationRead, UserRegister, UserLogin, Token
+from app.security import hash_password, verify_password, create_access_token
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -118,16 +118,57 @@ def create_user(user_data: UserCreate, db: Session = Depends(get_db)):
     db.refresh(user)
     return user
 
-@app.post("/users/login", response_model=UserRead, status_code=200, responses={401: {"model": ErrorResponse}})
+@app.post("/register", response_model=Token, status_code=201, responses={400: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
+def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
+    """
+    Register a new user and return a JWT token.
+    """
+    existing_user = db.query(User).filter(User.email == user_data.email).first()
+    if existing_user:
+        raise HTTPException(status_code=409, detail="Email already registered")
+    
+    user = User(
+        username=user_data.email.split("@")[0],
+        email=user_data.email,
+        password_hash=hash_password(user_data.password),
+    )
+    db.add(user)
+    try:
+        db.commit()
+        db.refresh(user)
+    except IntegrityError as exc:
+        db.rollback()
+        logger.error("User registration failed due to a database error")
+        raise HTTPException(status_code=409, detail="Email already registered") from exc
+    
+    token = create_access_token(user.id, user.email)
+    return Token(access_token=token, user_id=user.id, email=user.email)
+
+@app.post("/login", response_model=Token, status_code=200, responses={401: {"model": ErrorResponse}})
 def login_user(login_data: UserLogin, db: Session = Depends(get_db)):
     """
-    Login user with username and password.
-    Returns user data if credentials are valid.
+    Login user with email and password.
+    Returns a JWT token if credentials are valid.
     """
-    user = db.query(User).filter(User.username == login_data.username).first()
+    user = db.query(User).filter(User.email == login_data.email).first()
     
     if not user or not verify_password(login_data.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    
+    token = create_access_token(user.id, user.email)
+    return Token(access_token=token, user_id=user.id, email=user.email)
+
+@app.post("/users/login", response_model=UserRead, status_code=200, responses={401: {"model": ErrorResponse}})
+def login_user_legacy(login_data: UserLogin, db: Session = Depends(get_db)):
+    """
+    Legacy login endpoint for backward compatibility.
+    Login user with email and password.
+    Returns user data if credentials are valid.
+    """
+    user = db.query(User).filter(User.email == login_data.email).first()
+    
+    if not user or not verify_password(login_data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
     
     return user
 

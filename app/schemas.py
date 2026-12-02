@@ -12,6 +12,37 @@ class CalculationType(str, Enum):
     DIVIDE = "Divide"
 
 
+class UserRegister(BaseModel):
+    """Schema for user registration."""
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=255, repr=False, description="Password must be at least 8 characters")
+
+    @field_validator("email")
+    @classmethod
+    def email_fits_database(cls, value: str) -> str:
+        if len(value) > 100:
+            raise ValueError("Email must be at most 100 characters")
+        return value
+
+
+class UserLogin(BaseModel):
+    """Schema for user login."""
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(repr=False)
+
+
+class Token(BaseModel):
+    """Schema for JWT token response."""
+    access_token: str
+    token_type: str = "bearer"
+    user_id: int | None = None
+    email: str | None = None
+
+
 class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
