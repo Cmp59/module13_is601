@@ -142,8 +142,18 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
         if existing_user:
             raise HTTPException(status_code=409, detail="Email already registered")
         
+        # Generate a unique username from email - use the full email without domain as base
+        base_username = user_data.email.split("@")[0]
+        username = base_username
+        counter = 1
+        
+        # If username exists, append a counter until we find a unique one
+        while db.query(User).filter(User.username == username).first():
+            username = f"{base_username}{counter}"
+            counter += 1
+        
         user = User(
-            username=user_data.email.split("@")[0],
+            username=username,
             email=user_data.email,
             password_hash=hash_password(user_data.password),
         )
