@@ -103,6 +103,7 @@ class TestRegistrationNegative:
         expect(button).to_be_enabled()
 
         page.click("button[type='submit']")
+        page.wait_for_load_state("networkidle")
 
         alert_message = page.locator(".alert-message")
         expect(alert_message).to_be_visible()
@@ -192,12 +193,13 @@ class TestLogin:
         success_message = page.locator(".success-message")
         expect(success_message).to_be_visible()
 
-        page.wait_for_timeout(2500)  # Wait for redirect
+        page.wait_for_timeout(2500)
 
         page.goto(f"{BASE_URL}/login")
         page.fill("input[name='email']", test_email)
         page.fill("input[name='password']", test_password)
         page.click("button[type='submit']")
+        page.wait_for_load_state("networkidle")
 
         login_success = page.locator(".success-message")
         expect(login_success).to_be_visible()

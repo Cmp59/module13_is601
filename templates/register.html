@@ -374,14 +374,23 @@
                     }, 2000);
                 } else {
                     // Handle different error response formats
-                    if (data.detail && typeof data.detail === 'string') {
-                        alertText.textContent = data.detail;
-                    } else if (data.detail && Array.isArray(data.detail)) {
-                        // Pydantic validation errors
-                        alertText.textContent = data.detail[0]?.msg || 'Validation error. Please check your input.';
-                    } else {
-                        alertText.textContent = 'Registration failed. Please try again.';
+                    let errorMessage = 'Registration failed. Please try again.';
+                    
+                    // Log response for debugging
+                    console.log('Error response status:', response.status, 'Body:', data);
+                    
+                    if (data.detail) {
+                        if (typeof data.detail === 'string') {
+                            errorMessage = data.detail;
+                        } else if (Array.isArray(data.detail)) {
+                            // Pydantic validation errors
+                            errorMessage = data.detail[0]?.msg || 'Validation error. Please check your input.';
+                        }
+                    } else if (data.error) {
+                        errorMessage = data.error;
                     }
+                    
+                    alertText.textContent = errorMessage;
                     alertMessage.classList.add('show');
                 }
             } catch (error) {
