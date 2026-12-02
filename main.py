@@ -55,11 +55,6 @@ class OperationResponse(BaseModel):
 class ErrorResponse(BaseModel):
     error: str = Field(..., description="Error message")
 
-# Pydantic model for user login
-class UserLogin(BaseModel):
-    username: str = Field(..., description="Username")
-    password: str = Field(..., description="Password")
-
 # Custom Exception Handlers
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):

@@ -54,9 +54,8 @@ class TestRegistration:
         requirement = page.locator("#lengthReq")
 
         password_input.fill("short")
-        expect(requirement).to_have_class("requirement")
-        # Check that it doesn't have 'met' class (meaning it's 'unmet')
-        assert "met" not in page.locator("#lengthReq").get_attribute("class")
+        # Check that it has 'unmet' class (password too short)
+        expect(requirement).to_have_class("unmet")
 
         password_input.fill("longenoughpassword")
         expect(requirement).to_have_class("met")
@@ -149,7 +148,7 @@ class TestRegistrationNegative:
         success_message = page.locator(".success-message")
         expect(success_message).to_be_visible()
 
-        page.wait_for_timeout(2000)
+        page.wait_for_timeout(2500)  # Wait for redirect
 
         page.goto(f"{BASE_URL}/register")
         page.fill("input[name='email']", duplicate_email)
@@ -159,6 +158,7 @@ class TestRegistrationNegative:
 
         alert_message = page.locator(".alert-message")
         expect(alert_message).to_be_visible()
+        # Check for the error message (backend returns "Email already registered")
         expect(alert_message).to_contain_text("already")
 
     def test_register_with_empty_fields(self, page: Page):
@@ -192,7 +192,7 @@ class TestLogin:
         success_message = page.locator(".success-message")
         expect(success_message).to_be_visible()
 
-        page.wait_for_timeout(2000)
+        page.wait_for_timeout(2500)  # Wait for redirect
 
         page.goto(f"{BASE_URL}/login")
         page.fill("input[name='email']", test_email)
