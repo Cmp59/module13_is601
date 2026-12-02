@@ -1,4 +1,5 @@
 import os
+from functools import lru_cache
 from typing import Iterator
 
 from sqlalchemy import create_engine
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import Base
 
 
+@lru_cache(maxsize=1)
 def get_engine() -> Engine:
     database_url: str | URL | None = os.environ.get("DATABASE_URL") or os.environ.get("TEST_DATABASE_URL")
     if not database_url:

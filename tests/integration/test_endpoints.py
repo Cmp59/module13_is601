@@ -39,7 +39,7 @@ class TestUserAndCalculationEndpoints:
         response = client.post(
             "/users/login",
             json={
-                "username": "testuser",
+                "email": "test@example.com",
                 "password": "password123",
             }
         )
@@ -63,7 +63,7 @@ class TestUserAndCalculationEndpoints:
         response = client.post(
             "/users/login",
             json={
-                "username": "testuser",
+                "email": "test@example.com",
                 "password": "wrongpassword",
             }
         )

@@ -25,6 +25,14 @@ def fastapi_server():
     env['TEST_DATABASE_URL'] = database_url
     env['DATABASE_URL'] = database_url
     
+    # Import and clear the get_engine cache to ensure it uses the new environment
+    # This must be done BEFORE starting the server
+    try:
+        from app.database import get_engine
+        get_engine.cache_clear()
+    except (ImportError, AttributeError):
+        pass
+    
     # Start FastAPI server using uvicorn
     fastapi_process = subprocess.Popen(
         [sys.executable, '-m', 'uvicorn', 'main:app', '--host', '0.0.0.0', '--port', '8000'],
