@@ -11,7 +11,7 @@ BASE_URL = "http://localhost:8000"
 
 
 @pytest.fixture
-def browser():
+def browser(fastapi_server):
     """Create a Playwright browser instance."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
