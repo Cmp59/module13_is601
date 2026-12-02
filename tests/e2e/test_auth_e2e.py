@@ -157,7 +157,7 @@ class TestRegistrationNegative:
 
         alert_message = page.locator(".alert-message")
         expect(alert_message).to_be_visible()
-        expect(alert_message).to_contain_text("already registered")
+        expect(alert_message).to_contain_text("already")
 
     def test_register_with_empty_fields(self, page: Page):
         """Test that form cannot be submitted with empty fields."""

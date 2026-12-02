@@ -97,9 +97,10 @@ def playwright_instance_fixture():
         yield p
 
 @pytest.fixture(scope="session")
-def browser(playwright_instance_fixture):
+def browser(playwright_instance_fixture, fastapi_server):
     """
     Fixture to launch a browser instance.
+    Depends on fastapi_server to ensure server is running before browser tests.
     """
     browser = playwright_instance_fixture.chromium.launch(headless=True)
     yield browser
