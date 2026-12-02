@@ -27,42 +27,65 @@ def fastapi_server():
         cwd=project_root,
         env=env,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
     )
     
     # Define the URL to check if the server is up
     server_url = 'http://localhost:8000/health'
     
     # Wait for the server to start by polling the health endpoint
-    timeout = 30  # seconds
+    timeout = 60  # seconds - increased timeout
     start_time = time.time()
     server_up = False
+    attempts = 0
     
     print("Starting FastAPI server...")
     
     while time.time() - start_time < timeout:
+        attempts += 1
         try:
-            response = requests.get(server_url)
-            if response.status_code in [200, 503]:  # 503 means DB not ready yet, but server is running
+            response = requests.get(server_url, timeout=2)
+            # Accept 200 (OK) or 503 (Service Unavailable due to DB not ready)
+            if response.status_code in [200, 503]:
                 server_up = True
-                print("FastAPI server is up and running.")
-                # Wait a bit more for DB to be ready
-                time.sleep(2)
+                print(f"FastAPI server is responding (status: {response.status_code})")
+                # For 503, wait a bit more for DB to become ready
+                if response.status_code == 503:
+                    print("Database not ready yet, waiting...")
+                    time.sleep(3)
                 break
-        except requests.exceptions.ConnectionError:
-            pass
+        except requests.exceptions.ConnectionError as e:
+            if attempts % 10 == 0:
+                print(f"Waiting for server to start... (attempt {attempts})")
+        except requests.exceptions.Timeout:
+            if attempts % 10 == 0:
+                print(f"Server timeout, retrying... (attempt {attempts})")
+        except Exception as e:
+            if attempts % 10 == 0:
+                print(f"Error checking server: {e}")
+        
         time.sleep(1)
     
     if not server_up:
+        # Read process output for debugging
+        stdout, stderr = fastapi_process.communicate(timeout=5)
+        print("Server startup failed!")
+        print("STDOUT:", stdout.decode() if stdout else "None")
+        print("STDERR:", stderr.decode() if stderr else "None")
         fastapi_process.terminate()
-        raise RuntimeError("FastAPI server failed to start within timeout period.")
+        raise RuntimeError(f"FastAPI server failed to start within {timeout} seconds")
+    
+    print("FastAPI server is ready for E2E tests")
     
     yield
     
     # Terminate FastAPI server
     print("Shutting down FastAPI server...")
     fastapi_process.terminate()
-    fastapi_process.wait()
+    try:
+        fastapi_process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        fastapi_process.kill()
     print("FastAPI server has been terminated.")
 
 @pytest.fixture(scope="session")
