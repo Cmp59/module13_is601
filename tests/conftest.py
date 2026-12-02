@@ -8,6 +8,8 @@ import pytest
 from playwright.sync_api import sync_playwright
 import requests
 import os
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
 @pytest.fixture(scope='session')
 def fastapi_server():
@@ -19,7 +21,9 @@ def fastapi_server():
     
     # Set environment variables for the server
     env = os.environ.copy()
-    env['DATABASE_URL'] = env.get('TEST_DATABASE_URL', 'postgresql+psycopg://postgres:postgres@localhost:5432/fastapi_test')
+    database_url = env.get('TEST_DATABASE_URL', 'postgresql+psycopg://postgres:postgres@localhost:5432/fastapi_test')
+    env['TEST_DATABASE_URL'] = database_url
+    env['DATABASE_URL'] = database_url
     
     # Start FastAPI server using uvicorn
     fastapi_process = subprocess.Popen(
@@ -75,7 +79,33 @@ def fastapi_server():
         fastapi_process.terminate()
         raise RuntimeError(f"FastAPI server failed to start within {timeout} seconds")
     
-    print("FastAPI server is ready for E2E tests")
+    # Wait for database to be truly ready by checking if we can query the users table
+    db_ready = False
+    db_attempts = 0
+    db_start = time.time()
+    db_timeout = 30
+    
+    while time.time() - db_start < db_timeout:
+        db_attempts += 1
+        try:
+            engine = create_engine(database_url)
+            with Session(engine) as session:
+                session.execute(text("SELECT 1"))
+                session.commit()
+                db_ready = True
+                print("Database is ready for queries")
+                break
+        except Exception as e:
+            if db_attempts % 5 == 0:
+                print(f"Waiting for database readiness... (attempt {db_attempts}): {e}")
+            time.sleep(1)
+    
+    if not db_ready:
+        print("Database failed to become ready!")
+        fastapi_process.terminate()
+        raise RuntimeError(f"Database failed to become ready within {db_timeout} seconds")
+    
+    print("FastAPI server and database are ready for E2E tests")
     
     yield
     

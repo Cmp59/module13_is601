@@ -137,26 +137,32 @@ def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
     """
     Register a new user and return a JWT token.
     """
-    existing_user = db.query(User).filter(User.email == user_data.email).first()
-    if existing_user:
-        raise HTTPException(status_code=409, detail="Email already registered")
-    
-    user = User(
-        username=user_data.email.split("@")[0],
-        email=user_data.email,
-        password_hash=hash_password(user_data.password),
-    )
-    db.add(user)
     try:
-        db.commit()
-        db.refresh(user)
-    except IntegrityError as exc:
-        db.rollback()
-        logger.error("User registration failed due to a database error")
-        raise HTTPException(status_code=409, detail="Email already registered") from exc
-    
-    token = create_access_token(user.id, user.email)
-    return Token(access_token=token, user_id=user.id, email=user.email)
+        existing_user = db.query(User).filter(User.email == user_data.email).first()
+        if existing_user:
+            raise HTTPException(status_code=409, detail="Email already registered")
+        
+        user = User(
+            username=user_data.email.split("@")[0],
+            email=user_data.email,
+            password_hash=hash_password(user_data.password),
+        )
+        db.add(user)
+        try:
+            db.commit()
+            db.refresh(user)
+        except IntegrityError as exc:
+            db.rollback()
+            logger.error("User registration failed due to a database error")
+            raise HTTPException(status_code=409, detail="Email already registered") from exc
+        
+        token = create_access_token(user.id, user.email)
+        return Token(access_token=token, user_id=user.id, email=user.email)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error during registration: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Registration failed") from e
 
 @app.post("/login", response_model=Token, status_code=200, responses={401: {"model": ErrorResponse}})
 def login_user(login_data: UserLogin, db: Session = Depends(get_db)):
